@@ -1,0 +1,648 @@
+<!-- 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laya Trader</title>
+<style>
+:root {
+  --bg: #f5f4f0; --panel: #ffffff; --ink: #1b1a18; --muted: #6d6a63; --line: #e3e0d8; --chip: #efede7;
+  --up: #1f8a4c; --down: #d0342c; --laya: #d9480f; --laya-soft: 217, 72, 15; --rules: #7048e8; --hold: #8a8580;
+  --price: #1b1a18; --grid: rgba(0, 0, 0, 0.06); --accent: #d9480f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111110; --panel: #1a1a19; --ink: #ecebe7; --muted: #9b978f; --line: #2b2a28; --chip: #252422;
+    --up: #40c074; --down: #ff6b5f; --laya: #ff7a3d; --laya-soft: 255, 122, 61; --rules: #9775fa; --hold: #8a8580;
+    --price: #ecebe7; --grid: rgba(255, 255, 255, 0.06); --accent: #ff7a3d;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111110; --panel: #1a1a19; --ink: #ecebe7; --muted: #9b978f; --line: #2b2a28; --chip: #252422;
+  --up: #40c074; --down: #ff6b5f; --laya: #ff7a3d; --laya-soft: 255, 122, 61; --rules: #9775fa; --hold: #8a8580;
+  --price: #ecebe7; --grid: rgba(255, 255, 255, 0.06); --accent: #ff7a3d;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; }
+.wrap { max-width: 1360px; margin: 0 auto; padding: 16px 16px 48px; }
+button { font: inherit; color: inherit; }
+.meta { color: var(--muted); font-size: 12.5px; }
+.pos { color: var(--up); } .neg { color: var(--down); }
+/* Header: three fixed columns, so the Live / Backtest switch stays centred on both pages
+   whatever the text on either side; sticky, so it stays reachable while scrolling. */
+.top { position: sticky; top: 0; z-index: 10; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; margin: -16px -16px 0; padding: 12px 16px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.brand .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.status { justify-self: end; display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.status span { overflow: hidden; text-overflow: ellipsis; }
+.status .dot.off { background: var(--down); }
+@media (max-width: 720px) {
+  .top { grid-template-columns: minmax(0, 1fr) auto; }
+  .status { grid-column: 1 / -1; justify-self: start; }
+}
+.wrap > .top + * { margin-top: 16px; }
+.tile.has-position { box-shadow: inset 3px 0 0 var(--up); }
+.tile.has-position.short { box-shadow: inset 3px 0 0 var(--down); }
+.tile.closed { opacity: .72; }
+.tile.closed:hover, .tile.closed[aria-selected="true"] { opacity: 1; }
+.kpi b.pos { color: var(--up); } .kpi b.neg { color: var(--down); }
+.brand h1 { margin: 0; font-size: 19px; letter-spacing: -0.01em; }
+.brand h1 span { color: var(--accent); }
+.pills { display: inline-flex; background: var(--chip); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; }
+.pills a, .pills button { border: 0; background: none; padding: 5px 14px; border-radius: 999px; color: var(--muted); text-decoration: none; cursor: pointer; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; }
+.pills [aria-current="page"], .pills [aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); font-weight: 600; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--hold); display: inline-block; }
+.dot.on { background: var(--up); animation: pulse 1.4s infinite; }
+.dot[hidden] { display: none; }
+#nav a { width: 92px; justify-content: center; }  /* fixed width: the bold active label can't move it */
+@keyframes pulse { 50% { opacity: .3; } }
+.count { font-size: 11px; color: var(--muted); font-weight: 500; }
+.marketbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+@media (max-width: 900px) { .marketbar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-width: 0; }
+.kpi b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi span { color: var(--muted); font-size: 11.5px; }
+.setup { margin-top: 10px; display: grid; gap: 2px; }
+.filterbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 16px; }
+.tag { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: var(--chip); border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; }
+.tile { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; overflow: hidden; }
+.tile:hover { border-color: var(--muted); }
+.tile[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.tile .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; }
+.tile .sym { font-weight: 700; font-size: 14.5px; }
+.tile .sym { white-space: nowrap; }
+.tile .px { font-variant-numeric: tabular-nums; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tile canvas { width: 100%; height: 34px; display: block; }
+.minigauge { position: relative; height: 5px; border-radius: 3px; background: linear-gradient(90deg, rgba(208,52,44,.35), var(--chip) 45%, rgba(31,138,76,.35)); }
+.minigauge i { position: absolute; top: -3px; width: 3px; height: 11px; border-radius: 2px; background: var(--laya); transform: translateX(-1.5px); }
+.repeat { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 5px; color: #fff; white-space: nowrap; }
+.pill.LONG, .pill.BUY { background: var(--up); } .pill.SHORT { background: var(--down); }
+.pill.CLOSE, .pill.SELL { background: var(--price); color: var(--bg); } .pill.HOLD { background: var(--hold); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 14px; min-width: 0; }
+.detail-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; }
+.detail-head h2 { margin: 0; font-size: 19px; }
+.detail-head .price { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.grid { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 14px; margin-top: 10px; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.chart { position: relative; }
+.chart canvas { display: block; width: 100%; }
+.chart .label { position: absolute; left: 8px; top: 4px; font-size: 11.5px; color: var(--muted); pointer-events: none; }
+.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; display: none; z-index: 2; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.stat { background: var(--chip); border-radius: 8px; padding: 7px 10px; min-width: 0; }
+.stat b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat span { color: var(--muted); font-size: 11.5px; }
+.gauge { position: relative; height: 12px; border-radius: 6px; margin-top: 8px; background: linear-gradient(90deg, rgba(208,52,44,.35), var(--chip) 45%, rgba(31,138,76,.35)); }
+.gauge i { position: absolute; top: -3px; width: 4px; height: 18px; border-radius: 2px; background: var(--laya); transform: translateX(-2px); }
+.gauge .mark { position: absolute; top: 0; width: 1px; height: 12px; background: var(--muted); }
+.read { margin-top: 10px; font-size: 12.5px; background: var(--chip); border-radius: 8px; padding: 8px 10px; }
+.good { color: var(--up); } .bad { color: var(--down); }
+.vals, .mem { color: var(--muted); font-size: .95em; margin-top: 6px; }
+.mem { font-style: italic; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sw { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; }
+.tablewrap { overflow-x: auto; }
+.log { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.log-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.log-head h3 { margin: 0; font-size: 13.5px; }
+.seg { display: inline-flex; }
+.seg button { font-size: 12px; background: var(--chip); border: 1px solid var(--line); padding: 3px 10px; cursor: pointer; margin-left: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.logbox { max-height: 560px; overflow: auto; margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.logbox table { font-size: 12px; }
+.logbox th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.logbox td, .logbox th { padding: 5px 8px; }
+.logbox td.read-cell { text-align: left; white-space: normal; min-width: 280px; }
+.logbox tr.trade td { background: rgba(var(--laya-soft), .07); }
+.logbox tbody tr[data-t] { cursor: pointer; }
+.logbox tbody tr[data-t]:hover td { background: var(--chip); }
+.logbox tbody tr.open td { background: var(--chip); }
+.logbox td .caret { display: inline-block; width: 10px; color: var(--muted); }
+.logbox tr.detail > td { padding: 0; background: var(--bg) !important; cursor: default; text-align: left; white-space: normal; }
+.detail-box { padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+@media (max-width: 900px) { .detail-box { grid-template-columns: 1fr; } }
+.detail-box h4 { margin: 0 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.detail-box .full { grid-column: 1 / -1; }
+.detail-box pre { margin: 0; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; font: 11.5px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto; }
+.detail-box dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 12px; font-size: 12px; }
+.detail-box dt { color: var(--muted); } .detail-box dd { margin: 0; font-variant-numeric: tabular-nums; word-break: break-word; }
+.copy { font-size: 11.5px; padding: 2px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; float: right; }
+a.dl { font-size: 12px; color: var(--muted); }
+.runbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.runbar input, .runbar select { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
+.runbar input { width: 70px; }
+.primary { padding: 5px 14px; border-radius: 6px; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); cursor: pointer; }
+.primary:disabled { opacity: .5; cursor: default; }
+.runlog { margin: 8px 0 0; font: 11.5px/1.4 ui-monospace, Menlo, monospace; color: var(--muted); white-space: pre-wrap; max-height: 120px; overflow: auto; }
+.empty { padding: 40px 16px; text-align: center; color: var(--muted); }
+.foot { margin-top: 18px; color: var(--muted); font-size: 12px; }
+.foot a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><h1>Laya <span>Trader</span></h1><span class="meta" id="subtitle"></span></div>
+    <nav class="pills" id="nav" style="visibility:hidden"><a href="/" data-p="live">Live</a><a href="/backtest" data-p="backtest">Backtest</a></nav>
+    <div class="status"><i class="dot" id="status-dot" hidden></i><span id="timing"></span></div>
+  </div>
+
+  <section class="card" id="runner" hidden>
+    <div class="runbar">
+      <strong style="font-size:14px">Run a backtest</strong>
+      <label class="meta">days <input id="days" type="number" min="0.5" max="55" step="1" value="7"></label>
+      <label class="meta">markets <select id="run-markets"><option value="">all</option><option value="crypto">crypto</option><option value="stocks">stocks</option></select></label>
+      <button class="primary" id="run">Run</button>
+      <span class="meta" id="run-status"></span>
+    </div>
+    <div class="runlog" id="run-log" hidden></div>
+  </section>
+
+  <div class="marketbar" id="kpis"></div>
+  <div class="filterbar">
+    <div class="pills" id="tabs" role="tablist" aria-label="Show"></div>
+    <span class="meta" id="filter-note"></span>
+  </div>
+  <div class="tiles" id="tiles" role="listbox" aria-label="Assets"></div>
+  <div class="setup meta" id="setup"></div>
+
+  <section class="card" id="detail"><div class="empty">Loading…</div></section>
+  <section class="card" id="summary" hidden>
+    <h3 style="margin:0 0 6px;font-size:14px">Backtest summary</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Asset</th><th>Strategy</th><th>Return</th><th>Max drawdown</th><th>Trades</th><th>Win rate</th></tr></thead>
+      <tbody id="summary-rows"></tbody>
+    </table></div>
+    <p class="meta">Same candles, fees and exits for all three. “Rules only” runs the same strategy with the four trend votes in place of Laya. A short window is noise, not evidence.</p>
+  </section>
+
+  <p class="foot">Laya reads technical, order-flow and sentiment signals and returns P(bullish); each market's strategy turns it into LONG / SHORT / CLOSE / HOLD, sizes positions from risk and caps leverage. Paper positions only; nothing is sent to an exchange or broker. Not financial advice. <span id="prompt"></span><br>Source, docs and results: <a href="https://github.com/antonellof/laya-trader" target="_blank" rel="noopener">github.com/antonellof/laya-trader</a></p>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const $ = (id) => document.getElementById(id);
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = (v, d = 2) => v == null || !isFinite(v) ? "–" : Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (v) => {
+  if (v == null || !isFinite(v)) return "–";
+  if (Math.abs(v) < 0.005) v = 0;  // no "−0.00%"
+  return `${v >= 0 ? "+" : ""}${fmt(v, 2)}%`;
+};
+const priceFmt = (v) => fmt(v, v >= 1 ? 2 : 6);
+const timeFmt = (t, withDate) => new Date(t).toLocaleString(undefined, withDate
+  ? { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }
+  : { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const esc = (v) => String(v).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+const served = location.protocol.startsWith("http");
+const backtestPage = location.pathname.startsWith("/backtest") || (DATA && DATA.mode === "backtest");
+
+let state = null;
+const ui = { market: "all", asset: null, filter: null, open: new Set(), details: {}, logKey: null, hover: null };
+
+// Routing: #view/asset (e.g. #all/stocks:AAPL) keeps the selection across reloads.
+function readHash() {
+  const [view, asset] = decodeURIComponent(location.hash.slice(1)).split("/");
+  if (view) ui.market = view;
+  if (asset) ui.asset = asset.includes(":") ? asset : `${view}:${asset}`;  // older #stocks/AAPL links
+}
+function writeHash() {
+  history.replaceState(null, "", `#${ui.market}${ui.asset ? "/" + ui.asset : ""}`);
+}
+// The filter: "all" shows every market, otherwise one market.
+function assetsOf(view) { return Object.entries(state.assets).filter(([, a]) => view === "all" || a.market === view); }
+
+// --- Charts ------------------------------------------------------------------------------------
+function setup(canvas) {
+  const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = +canvas.dataset.h;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+  const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return { g, w, h };
+}
+function plot(canvas, xs, series, opts = {}) {
+  const { g, w, h } = setup(canvas);
+  const pad = opts.bare ? { l: 1, r: 1, t: 2, b: 2 } : { l: 8, r: 64, t: 20, b: opts.axis ? 18 : 6 };
+  const all = series.flatMap((s) => s.values).filter((v) => v != null && isFinite(v));
+  if (!all.length) return null;
+  let lo = opts.min ?? Math.min(...all), hi = opts.max ?? Math.max(...all);
+  if (!(hi > lo)) { hi = lo + 1; lo -= 1; }
+  const span = hi - lo; if (opts.min == null) { lo -= span * 0.06; hi += span * 0.06; }
+  const t0 = xs[0], t1 = xs[xs.length - 1] || t0 + 1;
+  // Backtests plot by candle index, so nights and weekends of closed markets leave no gaps.
+  const byIndex = !!opts.byIndex;
+  const X = (t, i) => pad.l + (byIndex ? i / Math.max(xs.length - 1, 1) : (t - t0) / Math.max(t1 - t0, 1)) * (w - pad.l - pad.r);
+  const Y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * (h - pad.t - pad.b);
+  if (!opts.bare) {
+    g.font = "11px -apple-system, sans-serif"; g.fillStyle = css("--muted"); g.strokeStyle = css("--grid"); g.lineWidth = 1;
+    for (let i = 0; i <= 3; i++) {
+      const v = lo + ((hi - lo) * i) / 3, y = Y(v);
+      g.beginPath(); g.moveTo(pad.l, y); g.lineTo(w - pad.r, y); g.stroke();
+      g.fillText((opts.yfmt || priceFmt)(v), w - pad.r + 6, y + 4);
+    }
+    for (const band of opts.bands || []) {
+      g.save(); g.setLineDash([4, 4]); g.strokeStyle = band.color; g.beginPath(); g.moveTo(pad.l, Y(band.v)); g.lineTo(w - pad.r, Y(band.v)); g.stroke(); g.restore();
+    }
+    if (opts.axis && xs.length > 1) {
+      for (let k = 0; k <= 3; k++) {
+        const i = Math.round((xs.length - 1) * k / 3), label = timeFmt(xs[i], opts.dates), lw = g.measureText(label).width;
+        g.fillText(label, Math.min(Math.max(X(xs[i], i) - lw / 2, pad.l), w - pad.r - lw), h - 4);
+      }
+    }
+  }
+  for (const s of series) {
+    if (s.fill) {
+      g.beginPath(); xs.forEach((t, i) => i ? g.lineTo(X(t, i), Y(s.values[i])) : g.moveTo(X(t, i), Y(s.values[i])));
+      g.lineTo(X(t1, xs.length - 1), Y(lo)); g.lineTo(X(t0, 0), Y(lo)); g.closePath(); g.fillStyle = s.fill; g.fill();
+    }
+    g.beginPath(); g.strokeStyle = s.color; g.lineWidth = s.width || 1.5; g.lineJoin = "round";
+    xs.forEach((t, i) => i ? g.lineTo(X(t, i), Y(s.values[i])) : g.moveTo(X(t, i), Y(s.values[i])));
+    g.stroke();
+  }
+  const indexOf = (t) => { let a = 0, b = xs.length - 1; while (a < b) { const m = (a + b) >> 1; xs[m] < t ? a = m + 1 : b = m; } return a; };
+  for (const m of opts.markers || []) {
+    const i = indexOf(m.t), x = X(xs[i], i), y = Y(m.v), r = 5.5, up = m.action === "BUY" || m.action === "LONG";
+    if (m.action === "CLOSE" || m.action === "SELL") { g.beginPath(); g.arc(x, y, 3.2, 0, Math.PI * 2); g.fillStyle = css("--price"); g.fill(); continue; }
+    g.beginPath(); g.fillStyle = up ? css("--up") : css("--down");
+    if (up) { g.moveTo(x, y + 4); g.lineTo(x - r, y + 4 + r * 1.6); g.lineTo(x + r, y + 4 + r * 1.6); }
+    else { g.moveTo(x, y - 4); g.lineTo(x - r, y - 4 - r * 1.6); g.lineTo(x + r, y - 4 - r * 1.6); }
+    g.closePath(); g.fill();
+  }
+  return { X, Y, pad, w, h, indexOf };
+}
+
+// --- Tabs, KPIs, tiles ---------------------------------------------------------------------------
+function renderTabs() {
+  const live = state.mode === "live";
+  const dot = (open) => live ? `<i class="dot${open ? " on" : ""}" title="${open ? "market open" : "market closed"}"></i>` : "";
+  const anyOpen = Object.values(state.markets).some((m) => m.open);
+  const views = [["all", "All", anyOpen], ...Object.entries(state.markets).map(([k, m]) => [k, m.label, m.open])];
+  // Rebuild only when something changed, so a click never lands on a replaced button.
+  const key = JSON.stringify([ui.market, views, Object.keys(state.assets).length]);
+  if ($("tabs").dataset.key === key) return;
+  $("tabs").dataset.key = key;
+  $("tabs").innerHTML = views.map(([k, label, open]) =>
+    `<button role="tab" data-m="${k}" aria-selected="${k === ui.market}">${dot(open)}${esc(label)} <span class="count">${assetsOf(k).length}</span></button>`).join("");
+  $("filter-note").textContent = live
+    ? Object.values(state.markets).map((m) => `${m.label} ${m.open ? "open" : "closed"}`).join(" · ")
+    : "";
+  $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { ui.market = b.dataset.m; ui.asset = null; ui.logKey = null; ui.open.clear(); render(); });
+}
+
+function equityNow(a) { const p = a.points[a.points.length - 1]; return p ? p[3] : state.capital; }
+
+function renderKpis() {
+  const list = assetsOf(ui.market).map(([, a]) => a);
+  const shown = ui.market === "all" ? Object.values(state.markets) : [state.markets[ui.market]];
+  const capital = state.capital * list.length;
+  const tone = (v) => typeof v === "string" && /^[+-]\d/.test(v) && v !== "+0.00%" ? (v.startsWith("-") ? "neg" : "pos") : "";
+  const tiles = (rows) => rows.map(([v, l]) => `<div class="kpi"><b class="${tone(v)}">${v}</b><span>${l}</span></div>`).join("");
+  if (state.mode === "backtest") {
+    const avg = (name) => list.length ? list.reduce((s, a) => s + a.summary[name].return_pct, 0) / list.length : null;
+    const trades = list.reduce((s, a) => s + a.summary.Laya.trades, 0);
+    const beat = list.filter((a) => a.summary.Laya.return_pct > a.summary["Buy & hold"].return_pct).length;
+    $("kpis").innerHTML = tiles([
+      [pct(avg("Laya")), "Laya, average return"], [pct(avg("Rules only")), "rules only"], [pct(avg("Buy & hold")), "buy & hold"],
+      [`${beat} / ${list.length}`, "assets where Laya beat buy & hold"], [trades, "Laya trades"],
+    ]);
+  } else {
+    const equity = list.reduce((s, a) => s + equityNow(a), 0);
+    const open = list.filter((a) => a.last && a.last.position).length;
+    const trades = list.reduce((s, a) => s + a.trades.length, 0);
+    $("kpis").innerHTML = tiles([
+      [fmt(equity), `paper equity (of ${fmt(capital, 0)})`], [pct(capital ? (equity / capital - 1) * 100 : 0), "session P&L"],
+      [`${open} / ${list.length}`, "open positions"], [trades, "trades this session"],
+      [`${shown.filter((m) => m.open).length} / ${shown.length}`, "markets open"],
+    ]);
+  }
+  $("setup").innerHTML = shown.map((m) => `<div>${shown.length > 1 ? `<b>${esc(m.label)}</b> · ` : "Strategy: "}${esc(m.setup)} · thresholds ${m.rules.enter_below} / ${m.rules.enter_above} · signal ${esc(m.rules.signal || "laya")}${m.memory_trades ? ` · memory: last ${m.memory_trades} trades` : ""} · fee ${m.fee_pct}% per side</div>`).join("");
+}
+
+function renderTiles() {
+  const list = assetsOf(ui.market);
+  if (!list.some(([id]) => id === ui.asset)) ui.asset = list.length ? list[0][0] : null;
+  const all = ui.market === "all";
+  const el = $("tiles"), key = `${all}:` + list.map(([id]) => id).join(",");
+  if (el.dataset.key !== key) {
+    el.dataset.key = key;
+    el.innerHTML = list.map(([id, a]) => `<button class="tile" role="option" data-id="${id}">
+      <div class="row"><span class="sym">${esc(a.symbol)}${all ? `<span class="tag">${a.market === "stocks" ? "stock" : esc(a.market)}</span>` : ""}</span><span class="px" data-k="px">–</span></div>
+      <canvas data-h="34"></canvas>
+      <div class="minigauge" title="P(bullish)"><i data-k="g"></i></div>
+      <div class="row"><span data-k="act"></span><span class="meta" data-k="eq"></span></div></button>`).join("");
+    el.querySelectorAll(".tile").forEach((t) => t.onclick = () => { ui.asset = t.dataset.id; ui.logKey = null; ui.open.clear(); render(); });
+  }
+  for (const [id, a] of list) {
+    const t = el.querySelector(`[data-id="${CSS.escape(id)}"]`), pts = a.points;
+    t.setAttribute("aria-selected", id === ui.asset);
+    if (state.mode === "live") {
+      const held = a.last && a.last.position;
+      t.classList.toggle("has-position", !!held);
+      t.classList.toggle("short", !!held && held.side < 0);
+      t.classList.toggle("closed", !state.markets[a.market].open);
+      t.title = state.markets[a.market].open ? "" : `${state.markets[a.market].label} market closed`;
+    }
+    if (!pts.length) continue;
+    const last = pts[pts.length - 1], change = (last[1] / pts[0][1] - 1) * 100;
+    t.querySelector('[data-k="px"]').innerHTML = `${priceFmt(last[1])} <span class="${change >= 0 ? "pos" : "neg"}">${pct(change)}</span>`;
+    t.querySelector('[data-k="g"]').style.left = `${last[2] * 100}%`;
+    const tail = pts.slice(-300);
+    plot(t.querySelector("canvas"), tail.map((p) => p[0]), [{ values: tail.map((p) => p[1]), color: change >= 0 ? css("--up") : css("--down"), width: 1.3 }], { bare: true, byIndex: state.mode === "backtest" });
+    if (state.mode === "backtest") {
+      const s = a.summary;
+      t.querySelector('[data-k="act"]').innerHTML = `<span class="${s.Laya.return_pct >= 0 ? "pos" : "neg"}">Laya ${pct(s.Laya.return_pct)}</span>`;
+      t.querySelector('[data-k="eq"]').textContent = `hold ${pct(s["Buy & hold"].return_pct)}`;
+    } else {
+      const l = a.last;
+      const label = l ? (l.position ? (l.position.side > 0 ? "LONG" : "SHORT") : l.action) : "";
+      t.querySelector('[data-k="act"]').innerHTML = l ? `<span class="pill ${label}">${label}</span> <span class="meta">P ${last[2].toFixed(2)}</span>` : "";
+      t.querySelector('[data-k="eq"]').textContent = pct((last[3] / state.capital - 1) * 100);
+    }
+  }
+}
+
+// --- Detail panel ----------------------------------------------------------------------------------
+// A state has up to three parts: the signal summary, the memory of recent trades and
+// the open position, and the raw indicator values.
+const MEMORY_START = / (Your recent trades on this asset:|No earlier trades on this asset\.)/;
+function stateParts(text) {
+  const [head, values = ""] = text.replace(/^\w+ market signals\. /, "").split(" Values: ");
+  const m = head.match(MEMORY_START);
+  return m
+    ? { summary: head.slice(0, m.index), memory: head.slice(m.index + 1), values }
+    : { summary: head, memory: "", values };
+}
+function summaryHtml(summary) {
+  return esc(summary)
+    .replace(/Good: ([^.]*)\./, '<span class="good">▲ $1</span> ')
+    .replace(/Bad: ([^.]*)\./, '<span class="bad">▼ $1</span> ')
+    .replace(/Bullish signals: ([^.]*)\./, '<span class="good">▲ $1</span> ')
+    .replace(/Bearish signals: ([^.]*)\./, '<span class="bad">▼ $1</span> ');
+}
+// Full view: summary, then memory and values on their own muted lines.
+function stateText(text) {
+  const p = stateParts(text);
+  return summaryHtml(p.summary)
+    + (p.memory ? `<div class="mem">${esc(p.memory)}</div>` : "")
+    + (p.values ? `<div class="vals">${esc(p.values)}</div>` : "");
+}
+// Short view for log rows: the summary only (the rest is in the expanded row).
+function stateShort(text) { return summaryHtml(stateParts(text).summary); }
+
+function buildDetail() {
+  const a = state.assets[ui.asset], m = state.markets[a.market], bt = state.mode === "backtest";
+  $("detail").dataset.id = ui.asset;
+  ui.filter = ui.filter || (bt ? "all" : "changes");
+  $("detail").innerHTML = `
+    <div class="detail-head"><h2>${esc(a.symbol)}</h2><span class="price" data-k="price">–</span><span class="pill HOLD" data-k="action">–</span><span class="meta" data-k="reason"></span></div>
+    <div class="grid">
+      <div>
+        <div class="chart"><canvas data-c="price" data-h="250" style="height:250px"></canvas><span class="label">Price · ▲ long · ▼ short · ● close</span><div class="tip"></div></div>
+        <div class="chart" style="margin-top:6px"><canvas data-c="p" data-h="90" style="height:90px"></canvas><span class="label">Laya P(bullish) · bullish ≥ ${m.rules.enter_above} · bearish ≤ ${m.rules.enter_below} · ${m.rules.direction}</span></div>
+        ${bt ? `<div class="chart" style="margin-top:6px"><canvas data-c="eq" data-h="130" style="height:130px"></canvas><span class="label">Return %</span></div>
+        <div class="legend"><span><i class="sw" style="background:var(--laya)"></i>Laya</span><span><i class="sw" style="background:var(--rules)"></i>Rules only</span><span><i class="sw" style="background:var(--hold)"></i>Buy &amp; hold</span></div>` : ""}
+      </div>
+      <div>
+        <div class="stats">
+          <div class="stat"><b data-k="p">–</b><span>P(bullish)</span></div>
+          <div class="stat"><b data-k="equity">–</b><span>paper equity</span></div>
+          <div class="stat"><b data-k="position">–</b><span>position</span></div>
+          <div class="stat"><b data-k="trades">–</b><span>trades</span></div>
+        </div>
+        <div class="gauge"><span class="mark" style="left:${m.rules.enter_below * 100}%"></span><span class="mark" style="left:${m.rules.enter_above * 100}%"></span><i data-k="gauge" style="left:50%"></i></div>
+        <div class="read" data-k="read">${bt ? "Hover the price chart to inspect any candle. Click a trade below for its full context." : "Waiting for the first decision…"}</div>
+      </div>
+    </div>
+    <div class="log">
+      <div class="log-head">
+        <h3>Decision log <span class="meta" data-k="logcount"></span></h3>
+        <span>${bt ? "" : `<span class="seg" role="group" aria-label="Filter"><button data-f="trades">Trades</button><button data-f="changes">All changes</button></span>
+          <a class="dl" href="/decisions.jsonl" download>download saved log</a>`}</span>
+      </div>
+      <div class="logbox"><table><thead><tr><th>Time</th><th>Action</th><th>Price</th><th>P(bullish)</th><th>Reason</th><th style="text-align:left">What Laya read</th><th>Equity</th></tr></thead><tbody data-k="log"></tbody></table></div>
+    </div>`;
+  $("detail").querySelectorAll(".seg button").forEach((b) => {
+    b.setAttribute("aria-pressed", b.dataset.f === ui.filter);
+    b.onclick = () => { ui.filter = b.dataset.f; ui.logKey = null; $("detail").querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", x === b)); renderLog(); };
+  });
+  $("detail").querySelector('[data-k="log"]').addEventListener("click", (e) => {
+    const tr = e.target.closest("tr[data-t]");
+    if (tr && !e.target.closest(".copy")) toggleDetail(+tr.dataset.t);
+  });
+  const canvas = $("detail").querySelector('[data-c="price"]');
+  canvas.addEventListener("mousemove", (e) => { ui.hover = e.offsetX / canvas.clientWidth; drawDetail(); });
+  canvas.addEventListener("mouseleave", () => { ui.hover = null; $("detail").querySelector(".tip").style.display = "none"; drawDetail(); });
+}
+
+function drawDetail() {
+  if (!ui.asset) { $("detail").dataset.id = ""; $("detail").innerHTML = `<div class="empty">No assets in this market.</div>`; return; }
+  if ($("detail").dataset.id !== ui.asset) buildDetail();
+  const a = state.assets[ui.asset], m = state.markets[a.market], bt = state.mode === "backtest", pts = a.points;
+  const q = (k) => $("detail").querySelector(`[data-k="${k}"]`), c = (k) => $("detail").querySelector(`[data-c="${k}"]`);
+  q("trades").textContent = a.trades.length;
+  renderLog();
+  if (!pts.length) return;
+  const xs = pts.map((p) => p[0]);
+  const markers = a.trades.map(([t, action, price]) => ({ t, v: price, action }));
+  const geo = plot(c("price"), xs, [{ values: pts.map((p) => p[1]), color: css("--price"), width: 1.4 }], { markers, axis: true, dates: bt, byIndex: bt });
+  plot(c("p"), xs, [{ values: pts.map((p) => p[2]), color: css("--laya"), width: 1.2, fill: `rgba(${css("--laya-soft")}, .12)` }],
+    { min: 0, max: 1, yfmt: (v) => v.toFixed(2), byIndex: bt, bands: [{ v: m.rules.enter_above, color: css("--up") }, { v: m.rules.enter_below, color: css("--down") }] });
+  if (bt) {
+    const r = (i) => pts.map((p) => (p[i] / state.capital - 1) * 100);
+    plot(c("eq"), xs, [{ values: r(5), color: css("--hold"), width: 1.2 }, { values: r(4), color: css("--rules"), width: 1.4 }, { values: r(3), color: css("--laya"), width: 1.8 }],
+      { yfmt: (v) => `${v.toFixed(1)}%`, byIndex: true, bands: [{ v: 0, color: css("--muted") }] });
+  }
+  let i = pts.length - 1;
+  const tip = $("detail").querySelector(".tip");
+  if (ui.hover != null && geo) {
+    const frac = Math.min(Math.max((ui.hover * geo.w - geo.pad.l) / (geo.w - geo.pad.l - geo.pad.r), 0), 1);
+    i = bt ? Math.round(frac * (xs.length - 1)) : geo.indexOf(xs[0] + frac * (xs[xs.length - 1] - xs[0]));
+    const g = c("price").getContext("2d"), x = geo.X(xs[i], i);
+    g.strokeStyle = css("--muted"); g.setLineDash([3, 3]); g.beginPath(); g.moveTo(x, geo.pad.t); g.lineTo(x, geo.h - geo.pad.b); g.stroke(); g.setLineDash([]);
+    tip.style.display = "block";
+    tip.innerHTML = `${timeFmt(xs[i], bt)} · ${priceFmt(pts[i][1])} · P ${pts[i][2].toFixed(2)} · Laya ${pct((pts[i][3] / state.capital - 1) * 100)}`;
+    tip.style.left = `${Math.min(x + 8, geo.w - tip.offsetWidth - 4)}px`; tip.style.top = "22px";
+  }
+  const p = pts[i];
+  q("price").textContent = priceFmt(p[1]);
+  q("p").textContent = p[2].toFixed(3);
+  q("gauge").style.left = `${p[2] * 100}%`;
+  q("equity").textContent = `${fmt(p[3])} (${pct((p[3] / state.capital - 1) * 100)})`;
+  if (!bt && a.last) {
+    const l = a.last, held = l.position, s = l.signals;
+    q("action").className = `pill ${l.action}`; q("action").textContent = l.action;
+    q("reason").textContent = l.reason;
+    q("position").textContent = held ? `${held.side > 0 ? "long" : "short"} ${fmt(held.leverage, 1)}x ${pct(held.side * (p[1] / held.entry - 1) * 100)}` : "flat";
+    const sent = s.sentiment ? `${s.sentiment.kind === "vix" ? "VIX" : "Fear & Greed"} ${fmt(s.sentiment.value, 0)}` : "";
+    const bits = [
+      `RSI ${fmt(s.rsi14, 1)}`, `votes ${s.votes.reduce((x, y) => x + y, 0)}`, `${s.day_label} ${pct(s.change_day_pct)}`,
+      s.buy_ratio != null ? `buy flow ${fmt(s.buy_ratio * 100, 0)}%` : null,
+      s.oi_change_1h_pct != null ? `OI 1h ${pct(s.oi_change_1h_pct)}` : null,
+      s.relative_strength != null ? `vs S&P ${pct(s.relative_strength)}` : null,
+      sent || null, s.pivots ? `S1 ${priceFmt(s.pivots.s1)} / R1 ${priceFmt(s.pivots.r1)}` : null,
+    ].filter(Boolean).map(esc).join(" · ");
+    q("read").innerHTML = `<div style="margin-bottom:4px;color:var(--muted)">What Laya read</div>${stateText(l.state)}<div style="margin-top:6px;color:var(--muted)">${bits}</div>`;
+  } else if (bt) {
+    const trade = [...a.trades].reverse().find((t) => t[0] <= xs[i]);
+    const side = trade && trade[1] === "LONG" ? 1 : trade && trade[1] === "SHORT" ? -1 : 0;
+    q("position").textContent = side ? `${side > 0 ? "long" : "short"} ${pct(side * (p[1] / trade[2] - 1) * 100)}` : "flat";
+    q("action").className = `pill ${trade ? trade[1] : "HOLD"}`;
+    q("action").textContent = trade ? `last: ${trade[1]}` : "no trades yet";
+    q("reason").textContent = trade ? `${trade[3]} · ${timeFmt(trade[0], true)}` : "";
+  }
+}
+
+// --- Decision log --------------------------------------------------------------------------------------
+function renderLog() {
+  const a = state.assets[ui.asset], rows = a.decisions || [], bt = state.mode === "backtest";
+  const key = `${ui.asset}:${rows.length}:${rows.length ? rows[rows.length - 1][0] + ":" + (bt ? 0 : rows[rows.length - 1][8] || 0) : 0}:${ui.filter}:${[...ui.open].join(",")}:${Object.keys(ui.details).length}`;
+  if (key === ui.logKey) return;
+  ui.logKey = key;
+  let shown = rows;
+  if (ui.filter === "trades") shown = rows.filter((r) => r[3] !== "HOLD");
+  else if (ui.filter === "changes") shown = rows.filter((r, i) => r[3] !== "HOLD" || i === 0 || stateParts(r[5]).summary !== stateParts(rows[i - 1][5]).summary || r[4] !== rows[i - 1][4]);
+  $("detail").querySelector('[data-k="logcount"]').textContent = bt
+    ? `· ${shown.length} trades`
+    : `· ${shown.length} shown · trades and changes; unchanged rounds are counted (×N) on the row they repeat`;
+  $("detail").querySelector('[data-k="log"]').innerHTML = shown.slice(-400).reverse().map((r) => {
+    const open = ui.open.has(r[0]);
+    const main = `<tr data-t="${r[0]}" class="${r[3] !== "HOLD" ? "trade" : ""}${open ? " open" : ""}" title="Click for the full context">
+      <td><span class="caret">${open ? "▾" : "▸"}</span>${timeFmt(r[0], bt)}</td><td><span class="pill ${r[3]}">${r[3]}</span></td><td>${priceFmt(r[1])}</td>
+      <td>${r[2].toFixed(3)}</td><td>${esc(r[4])}${!bt && typeof r[7] === "number" ? `<span class="repeat" title="Unchanged HOLD repeated every round since, latest P ${r[9].toFixed(3)}">×${r[7]} to ${timeFmt(r[8], bt)} · P ${r[9].toFixed(3)}</span>` : ""}</td><td class="read-cell">${stateShort(r[5])}</td><td>${fmt(r[6])}</td></tr>`;
+    return open ? main + `<tr class="detail"><td colspan="7">${detailHtml(r, ui.details[`${ui.asset}@${r[0]}`])}</td></tr>` : main;
+  }).join("") || `<tr><td colspan="7" style="text-align:left;color:var(--muted)">No decisions yet.</td></tr>`;
+}
+
+async function toggleDetail(t) {
+  const k = `${ui.asset}@${t}`;
+  if (ui.open.has(t)) { ui.open.delete(t); renderLog(); return; }
+  ui.open.add(t);
+  if (!(k in ui.details)) {
+    const row = (state.assets[ui.asset].decisions || []).find((r) => r[0] === t);
+    if (row && row[7]) ui.details[k] = row[7];
+    else if (state.mode === "live") {
+      ui.details[k] = "loading"; renderLog();
+      try {
+        const res = await fetch(`/decision?asset=${encodeURIComponent(ui.asset)}&t=${t}`, { cache: "no-store" });
+        ui.details[k] = res.ok ? await res.json() : null;
+      } catch (e) { ui.details[k] = null; }
+      ui.logKey = null;
+    } else ui.details[k] = null;
+  }
+  renderLog();
+}
+
+const num = (v) => typeof v === "number" ? (Math.abs(v) >= 1000 ? fmt(v, 2) : Math.abs(v) >= 1 ? fmt(v, 4) : v.toPrecision(4)) : Array.isArray(v) ? esc(`[${v.join(", ")}]`) : v == null ? "–" : esc(v);
+// Epoch-second fields (trade time, position opened) read as dates, not as big numbers.
+const value = (k, v) => (k === "at" || k === "opened") && typeof v === "number" && v > 1e9
+  ? esc(new Date(v * 1000).toLocaleString()) : typeof v === "object" && v && !Array.isArray(v) ? esc(JSON.stringify(v)) : num(v);
+const dl = (obj) => obj ? `<dl>${Object.entries(obj).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${value(k, v)}</dd>`).join("")}</dl>` : "<span class='meta'>–</span>";
+
+function detailHtml(r, d) {
+  if (d === "loading") return `<div class="detail-box"><span class="meta">Loading…</span></div>`;
+  if (!d) return `<div class="detail-box"><span class="meta">Full context not kept for this decision (older than the last 2,000 per asset, or saved before details were logged).</span></div>`;
+  const laya = d.laya || {}, trade = d.trade, strat = d.strategy, id = `copy-${r[0]}`;
+  setTimeout(() => { const b = document.getElementById(id); if (b) b.onclick = () => navigator.clipboard.writeText(JSON.stringify(d, null, 2)).then(() => (b.textContent = "copied")); });
+  return `<div class="detail-box">
+    <div>
+      <h4>How the action was chosen <button class="copy" id="${id}">copy JSON</button></h4>
+      ${strat ? dl({ "P(bullish)": r[2], mode: strat.direction_mode, zone: strat.zone, signal: strat.signal, market: strat.market, "position before": strat.position_before, "rule fired": strat.rule, fill: d.fill ?? "current price" }) : dl({ "P(bullish)": r[2], action: r[3], reason: r[4] })}
+      ${trade ? `<h4 style="margin-top:10px">Trade</h4>${dl(trade)}` : ""}
+      ${d.position ? `<h4 style="margin-top:10px">Position after</h4>${dl(d.position)}` : ""}
+    </div>
+    <div><h4>Signals</h4>${dl(d.signals)}</div>
+    <div class="full"><h4>Request sent to Laya</h4><pre>${esc(JSON.stringify(laya.request ?? { state: r[5] }, null, 2))}</pre></div>
+    ${laya.encoder_input ? `<div class="full"><h4>What the encoder read · ${laya.tokens} tokens</h4><pre>${esc(laya.encoder_input)}</pre></div>` : ""}
+    ${laya.answer ? `<div class="full"><h4>Laya's answer</h4><pre>${esc(JSON.stringify(laya.answer, null, 2))}</pre></div>` : ""}
+  </div>`;
+}
+
+// --- Backtest summary and runner ---------------------------------------------------------------------------
+function renderSummary() {
+  $("summary").hidden = false;
+  $("summary-rows").innerHTML = assetsOf(ui.market).flatMap(([, a]) =>
+    Object.entries(a.summary).map(([name, r]) => `<tr><td>${esc(a.symbol)}${ui.market === "all" ? ` <span class="tag">${a.market === "stocks" ? "stock" : esc(a.market)}</span>` : ""}</td><td>${name}</td>
+      <td class="${r.return_pct >= 0 ? "pos" : "neg"}">${pct(r.return_pct)}</td><td>${pct(r.max_drawdown_pct)}</td>
+      <td>${r.trades}</td><td>${r.win_rate == null ? "–" : fmt(r.win_rate * 100, 0) + "%"}</td></tr>`)).join("");
+}
+
+async function runnerStatus(first) {
+  let st;
+  try { st = await (await fetch("/backtest/status", { cache: "no-store" })).json(); } catch (e) { return; }
+  if (st.readonly) return;  // public dashboard: no runs from the page
+  $("runner").hidden = false;
+  $("run").disabled = st.running;
+  const out = st.output || [];
+  if (st.running) {
+    $("run-status").textContent = `running ${st.days} day(s)… ${Math.round(Date.now() / 1000 - st.started)} s`;
+    $("run-log").hidden = false; $("run-log").textContent = out.slice(-6).join("\n");
+    setTimeout(() => runnerStatus(false), 1000);
+  } else if (!first && st.exit_code === 0) location.reload();
+  else if (st.exit_code) { $("run-status").textContent = `failed (exit ${st.exit_code})`; $("run-log").hidden = false; $("run-log").textContent = out.join("\n"); }
+  else $("run-status").textContent = st.report_time ? `report from ${new Date(st.report_time * 1000).toLocaleString()}` : "no report yet";
+}
+
+// --- Render loop -----------------------------------------------------------------------------------------
+function render() {
+  if (!state.markets) { $("detail").innerHTML = `<div class="empty">This report was made by an older version. Run a new backtest above.</div>`; return; }
+  if (ui.market !== "all" && !state.markets[ui.market]) ui.market = "all";
+  const count = Object.keys(state.assets).length;
+  $("subtitle").textContent = state.mode === "live" ? `Paper trading · ${count} assets` : state.title;
+  if (state.mode === "live") {
+    $("status-dot").hidden = false;
+    $("status-dot").className = "dot on";
+    const every = state.interval_seconds >= 2 ? ` · every ${fmt(state.interval_seconds, 0)} s` : "";
+    const updated = state.last_ms ? ` · updated ${new Date(state.last_ms).toLocaleTimeString()}` : "";
+    $("timing").textContent = state.timing
+      ? `Live${every}${updated} · fetch ${fmt(state.timing.fetch_ms, 0)} ms · Laya ${fmt(state.timing.laya_ms, 0)} ms`
+      : "Live";
+  } else {
+    $("timing").textContent = `${count} assets · ${state.days ?? "–"} days`;
+  }
+  if (state.prompt) {
+    const wording = Object.values(state.markets).map((m) => `${m.label}: ${m.format || state.prompt.format}`).join(", ");
+    $("prompt").textContent = `Question asked: “${state.prompt.question}” · state wording: ${wording}.`;
+  }
+  renderTabs(); renderKpis(); renderTiles();
+  if (state.mode === "backtest") renderSummary();
+  drawDetail();
+  writeHash();
+}
+
+async function poll() {
+  try { state = await (await fetch("/state.json", { cache: "no-store" })).json(); render(); }
+  catch (e) {
+    $("status-dot").hidden = false; $("status-dot").className = "dot off";
+    $("timing").textContent = "Disconnected — is laya_trader.py running?";
+  }
+  setTimeout(poll, 1000);
+}
+
+readHash();
+if (served) { $("nav").style.visibility = "visible"; $("nav").querySelector(`[data-p="${backtestPage ? "backtest" : "live"}"]`).setAttribute("aria-current", "page"); }
+if (backtestPage && served) {
+  if (DATA && DATA.days) $("days").value = DATA.days;
+  $("run").onclick = async () => {
+    $("run").disabled = true;
+    await fetch(`/backtest/run?days=${encodeURIComponent($("days").value)}&markets=${$("run-markets").value}`, { method: "POST" });
+    runnerStatus(false);
+  };
+  runnerStatus(true);
+}
+addEventListener("resize", () => state && render());
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => state && render());
+if (DATA) { state = DATA; render(); }
+else if (backtestPage) { $("detail").innerHTML = `<div class="empty">No backtest report yet. Pick the days above and press Run.</div>`; }
+else poll();
+</script>
+</body>
+</html>
